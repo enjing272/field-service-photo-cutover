@@ -1,0 +1,20 @@
+{
+  "name": "field-service-photo-cutover",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/work_order_photo_service.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/upload_policy.test.ts",
+    "upload:photo": "tsx scripts/upload_work_order_photo.ts"
+  },
+  "dependencies": {
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}
