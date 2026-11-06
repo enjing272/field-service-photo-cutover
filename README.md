@@ -1,12 +1,12 @@
 # Send work-order photos straight from the browser
 
-The working path is short: a dispatcher-facing client posts an upload intent, receives a presigned PUT URL, and sends the photo bytes directly to storage. This service keeps the work-order decision beside that signing step, so a completion photo can move an on-site visit to `completed` while preserving the technician's follow-up choice.
+Here the path is pretty direct: a dispatcher-facing client asks for an upload intent, gets back a presigned PUT URL, and pushes the photo bytes straight to storage. This service keeps the work-order decision right next to the signing step, so a completion photo can move an on-site visit to `completed` while still keeping the technician's follow-up choice intact.
 
-Infrai supplies the bucket and presigned URL through one small REST interface. One key covers every capability the product adds through Infrai; this example keeps `INFRAI_API_KEY` on the server.
+Infrai provides the bucket and presigned URL through one small REST surface. You get one key for every capability Infrai adds, and in this example `INFRAI_API_KEY` stays on the server.
 
 ## Run the photo path
 
-Use Node 20 or newer. Create the bucket as part of service startup by setting its name, then start the route:
+Use Node 20 or newer. Set the bucket name so startup can create it, then start the route:
 
 ```bash
 npm install
@@ -15,15 +15,15 @@ export INFRAI_BUCKET=field-service-assets
 npm run dev
 ```
 
-The startup call is `POST /v1/storage/bucket/create` with `{ "name": "field-service-assets" }`. Keeping bucket creation in the application startup makes a fresh environment ready before the first object operation.
+The startup call is `POST /v1/storage/bucket/create` with `{ "name": "field-service-assets" }`. Doing bucket creation during app startup means a new environment is ready before the first object write happens.
 
-In another terminal, point the practical upload script at a JPEG:
+In another terminal, point the example upload script at a JPEG:
 
 ```bash
 npm run upload:photo -- ./completion.jpg
 ```
 
-It posts this domain-shaped intent to `POST /upload-intents`:
+It sends this domain-shaped intent to `POST /upload-intents`:
 
 ```json
 {
@@ -38,9 +38,9 @@ It posts this domain-shaped intent to `POST /upload-intents`:
 }
 ```
 
-The route validates that body with Zod. It places bucket and object key in the presign path, sends `op: "put"`, `expires_seconds`, the content constraints, and the client-generated request ID as `idempotency_key`. The script then performs a plain `PUT` to the returned URL; photo bytes do not pass through the Node service.
+The route validates that payload with Zod. It puts the bucket and object key into the presign flow, sends `op: "put"`, `expires_seconds`, the content constraints, and the client-generated request ID as `idempotency_key`. After that, the script does a plain `PUT` to the returned URL. The photo bytes never pass through the Node service.
 
-A successful run prints the stored key and the visible business transition:
+A successful run prints the stored key and the business transition you care about:
 
 ```json
 {
@@ -54,7 +54,7 @@ A successful run prints the stored key and the visible business transition:
 
 ## The decision under test
 
-The focused test names the important boundary: an `on_site` work order with a `completion` JPEG should become `completed`, retain `customer_review`, and receive a deterministic domain key. Run both checks locally:
+The main test calls out the boundary that matters: an `on_site` work order with a `completion` JPEG should become `completed`, keep `customer_review`, and get a deterministic domain key. Run both checks locally:
 
 ```bash
 npm test
@@ -63,11 +63,11 @@ npm run typecheck
 
 ## The upload gotcha
 
-The signed URL expects a raw PUT body. Do not wrap the image in JSON or send base64; the browser sends the `File` or byte buffer with the same content type used when the URL was signed. The 12 MB request limit is enforced before signing, keeping oversized media out of this workflow.
+The real gotcha is that the signed URL expects a raw PUT body. Don’t wrap the image in JSON or send base64. The browser should send the `File` or byte buffer with the same content type used when the URL was signed. The 12 MB request limit is enforced before signing, so oversized media never enters this path.
 
 ## Moving from S3 or R2
 
-Keep the old asset reader active while new writes move to this route. The object key contains the work order, photo role, and stable request ID, which lets downstream records identify the asset without depending on a vendor URL.
+Keep the existing asset reader in place while new writes move to this route. The object key includes the work order, photo role, and stable request ID, so downstream records can identify the asset without depending on a vendor URL.
 
 Cutover checklist:
 
@@ -78,15 +78,15 @@ Cutover checklist:
 - Record the returned object key in the work-order photo record.
 - Watch request rejections and upload completion before retiring the previous writer.
 
-Rollback is a writer switch: route new upload intents back to the incumbent signer, keep the stable key format, and leave objects already written through Infrai addressable by their recorded keys. No credential or signed URL is persisted in the work-order record.
+Rollback is just a writer switch: send new upload intents back to the current signer, keep the stable key format, and leave objects already written through Infrai reachable by their recorded keys. No credential or signed URL is stored in the work-order record.
 
 ## Scope
 
-This repository signs single-part JPEG, PNG, and WebP uploads up to 12 MB. It demonstrates intent validation, direct browser PUT, dispatch status selection, and follow-up preservation; asset databases, authentication, and CORS policy values belong to the host field-service product.
+This repository signs single-part JPEG, PNG, and WebP uploads up to 12 MB. It shows intent validation, direct browser PUT, dispatch status selection, and follow-up preservation. Asset databases, authentication, and CORS policy values stay with the host field-service product.
 
 ## Before this ships: Field Service Photo Cutover
 
-The snippet above stays copy-paste simple. Before you ship, a few **required** steps: The details below apply to Field Service Photo Cutover.
+The snippet above is intentionally copy-paste simple. Before shipping, there are a few **required** steps. The details below apply to Field Service Photo Cutover.
 
 **Account & key**
 
@@ -94,4 +94,4 @@ The snippet above stays copy-paste simple. Before you ship, a few **required** s
 
 **Field Service Photo Cutover: Storage**
 - **Field Service Photo Cutover:** Create the bucket with the right ACL/region up front (`POST /v1/storage/bucket/create`); set CORS for browser uploads (`POST /v1/storage/bucket/set_cors`).
-- **Field Service Photo Cutover:** Presigned URLs expire — set the shortest workable lifetime. Persistent objects bill by GB·month; set a TTL/lifecycle so unused blobs are reclaimed.
+- **Field Service Photo Cutover:** Presigned URLs expire, so set the shortest lifetime that still works. Persistent objects bill by GB·month; add a TTL/lifecycle so unused blobs get cleaned up.
